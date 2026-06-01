@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>철권 커맨드 시각화 🐉</title>
+<style>
+  body { font-family: sans-serif; display: flex; flex-direction: column; align-items: center; padding: 20px; background-color: #1e1e1e; color: white; }
+  .container { display: flex; width: 80%; max-width: 800px; gap: 20px; }
+  .section { flex: 1; display: flex; flex-direction: column; }
+  textarea { width: 100%; height: 150px; padding: 10px; font-size: 16px; border-radius: 8px; border: 1px solid #444; background: #2d2d2d; color: white; resize: none; }
+  #visualOutput { height: 150px; background: #2d2d2d; border-radius: 8px; padding: 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; border: 1px solid #444; overflow-y: auto; }
+  
+  /* 시각화 요소 기본 스타일 */
+  .step { display: flex; align-items: center; gap: 4px; background: #3d3d3d; padding: 5px 10px; border-radius: 8px; }
+  .icon { display: inline-flex; justify-content: center; align-items: center; width: 30px; height: 30px; border-radius: 5px; font-weight: bold; font-size: 18px; }
+  
+  /* 방향키 스타일 */
+  .dir-short { background: transparent; color: white; border: 2px solid white; }
+  .dir-long { background: transparent; color: #ffaa00; border: 2px solid #ffaa00; border-radius: 15px; } 
+  
+  /* 4버튼 시각화 컨테이너 */
+  .button-group {
+    display: inline-grid;
+    grid-template-columns: 14px 14px;
+    grid-template-rows: 14px 14px;
+    gap: 3px;
+    align-items: center;
+    justify-items: center;
+    margin: 0 2px;
+  }
+  
+  /* 개별 버튼 (원) */
+  .btn-circle {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: #e0e0e0;
+    border: 1px solid #333;
+  }
+  
+  /* 활성화된 버튼 (빨간색) */
+  .btn-red { background: #d32f2f; border: 1px solid #b71c1c; }
+  
+  /* 기타 텍스트 라벨 */
+  .btn-ETC { background: #666; color: white; border-radius: 5px; font-size: 14px; height: 24px; min-width: 20px; padding: 0 8px; }
+</style>
+</head>
+<body>
+
+<h2>철권 커맨드 시각화</h2>
+<div class="container">
+  <div class="section">
+    <label for="commandInput">코드 입력창 (예: 3~RP - [4]LK - LP~RP)</label>
+    <textarea id="commandInput" placeholder="여기에 콤보를 입력하세요..."></textarea>
+  </div>
+  <div class="section">
+    <label>코드 시각화 창</label>
+    <div id="visualOutput"></div>
+  </div>
+</div>
+
+<script>
+  const arrows = { '1':'↙', '2':'↓', '3':'↘', '4':'←', '5':'N', '6':'→', '7':'↖', '8':'↑', '9':'↗' };
+  const buttons = ['AP', 'AK', 'AR', 'AL', 'LP', 'RP', 'LK', 'RK'];
+
+  const inputEl = document.getElementById('commandInput');
+  const outputEl = document.getElementById('visualOutput');
+
+  inputEl.addEventListener('input', updateVisuals);
+
+  function updateVisuals() {
+    outputEl.innerHTML = '';
+    const text = inputEl.value.toUpperCase().trim();
+    if(!text) return;
+
+    const steps = text.split('-');
+    
+    steps.forEach(step => {
+      if(!step.trim()) return;
+      const stepDiv = document.createElement('div');
+      stepDiv.className = 'step';
+
+      let parsedStep = step;
+
+      // 1. 길게 누르기 파싱 (1) : [숫자] 형태
+      const bracketMatch = parsedStep.match(/\[([1-9])\]/g);
+      if (bracketMatch) {
+        bracketMatch.forEach(m => {
+          const num = m.replace(/\[|\]/g, '');
+          stepDiv.appendChild(createIcon(arrows[num], 'dir-long'));
+          parsedStep = parsedStep.replace(m, '');
+        });
+      }
+
+      // 2. 길게 누르기 파싱 (2) : 숫자~ 형태
+      const tildeMatch = parsedStep.match(/([1-9])~/g);
+      if (tildeMatch) {
+        tildeMatch.forEach(m => {
+          const num = m.replace('~', '');
+          stepDiv.appendChild(createIcon(arrows[num], 'dir-long'));
+          parsedStep = parsedStep.replace(m, '');
+        });
+      }
+
+      // 3. 버튼 사이의 슬라이드 기호(~) 제거 (시각화 창에 찌꺼기로 남지 않도록)
+      parsedStep = parsedStep.replace(/~/g, '');
+
+      // 4. 짧은 누르기 숫자 추출
+      const shortPressMatch = parsedStep.match(/[1-9]/g);
+      if (shortPressMatch) {
+        shortPressMatch.forEach(num => {
+          stepDiv.appendChild(createIcon(arrows[num], 'dir-short'));
+          parsedStep = parsedStep.replace(num, '');
+        });
+      }
+
+      // 5. 버튼 추출 및 4원 시각화
+      buttons.forEach(btn => {
+        while (parsedStep.includes(btn)) {
+          stepDiv.appendChild(createButtonGroup(btn));
+          parsedStep = parsedStep.replace(btn, '');
+        }
+      });
+
+      // 6. 나머지 문자열 (T, S 등)
+      if (parsedStep.trim()) {
+        stepDiv.appendChild(createIcon(parsedStep.trim(), 'btn-ETC'));
+      }
+
+      outputEl.appendChild(stepDiv);
+    });
+  }
+
+  function createIcon(text, className) {
+    const el = document.createElement('span');
+    el.className = `icon ${className}`;
+    el.innerText = text;
+    return el;
+  }
+
+  function createButtonGroup(type) {
+    const group = document.createElement('div');
+    group.className = 'button-group';
+    
+    const lp = document.createElement('div'); lp.className = 'btn-circle';
+    const rp = document.createElement('div'); rp.className = 'btn-circle';
+    const lk = document.createElement('div'); lk.className = 'btn-circle';
+    const rk = document.createElement('div'); rk.className = 'btn-circle';
+
+    if (type === 'LP' || type === 'AP' || type === 'AL') lp.classList.add('btn-red');
+    if (type === 'RP' || type === 'AP' || type === 'AR') rp.classList.add('btn-red');
+    if (type === 'LK' || type === 'AK' || type === 'AL') lk.classList.add('btn-red');
+    if (type === 'RK' || type === 'AK' || type === 'AR') rk.classList.add('btn-red');
+
+    group.appendChild(lp);
+    group.appendChild(rp);
+    group.appendChild(lk);
+    group.appendChild(rk);
+    
+    return group;
+  }
+  
+  // 초기 예시 출력
+  inputEl.value = "3~RP - [4]LK - LP~RP - 666AR";
+  updateVisuals();
+</script>
+
+</body>
+</html>
